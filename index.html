@@ -24,6 +24,24 @@
   <link rel="stylesheet" href="skills-search-collapse-v537.css?v=5.37.2">
   <link rel="stylesheet" href="familiars-compact-v538.css?v=5.38.1">
   <link rel="stylesheet" href="craftsmanship-v541.css?v=5.41.0">
+  <script>
+  /* Aviso: a ficha nova mora no Guia da Duodécima (Minhas Fichas). Esta ficha continua
+     funcionando; o aviso pode ser fechado e volta depois de 7 dias. */
+  (function(){
+    var CHAVE='ficha_aviso_guia_fechado_em';
+    try{ var em=Number(localStorage.getItem(CHAVE)||0); if(em && Date.now()-em<7*864e5) return; }catch(e){}
+    document.addEventListener('DOMContentLoaded',function(){
+      var bar=document.createElement('div');
+      bar.setAttribute('role','note');
+      bar.style.cssText='position:fixed;z-index:99999;left:50%;bottom:16px;transform:translateX(-50%);width:min(620px,calc(100vw - 32px));box-sizing:border-box;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:#140507;color:#f8eff1;border:1px solid rgba(211,17,42,.6);box-shadow:0 12px 30px rgba(0,0,0,.45);font:500 13px/1.4 Inter,system-ui,sans-serif';
+      bar.innerHTML='<span style="flex:1;min-width:220px"><b>A ficha agora mora no Guia da Duodécima.</b> Em Minhas Fichas ela fica salva na sua conta. Para levar esta ficha para lá, abra Minhas Fichas e toque em “Trazer da Ficha Oficial”.</span>'
+        +'<a href="https://stsedd.github.io/Guia-da-Duodecima/principia.html?abrir=minhaficha" style="color:#fff;background:#a50009;padding:8px 12px;border-radius:9px;text-decoration:none;font-weight:700;white-space:nowrap">Abrir Minhas Fichas</a>'
+        +'<button type="button" aria-label="Fechar aviso" style="all:unset;cursor:pointer;padding:4px 8px;border-radius:8px;font-size:18px;line-height:1;color:#c4b6b9">×</button>';
+      bar.querySelector('button').addEventListener('click',function(){ try{localStorage.setItem(CHAVE,String(Date.now()));}catch(e){} bar.remove(); });
+      document.body.appendChild(bar);
+    });
+  })();
+  </script>
 </head>
 <body data-theme="standard" data-mode="dark" data-palette="red" data-special="none">
   <div class="theme-ambient-layer theme-ambient-back" data-theme-layer="back" aria-hidden="true"></div>
