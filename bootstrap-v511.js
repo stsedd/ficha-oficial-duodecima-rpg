@@ -118,7 +118,7 @@
   try{
     await new Promise((resolve,reject)=>{
       const patch=document.createElement('script');
-      patch.src=`kits-arvore-v600.js?v=6.0.0-${encodeURIComponent(window.DUODECIMA_CORE_STATE?.version || 'fallback')}`;
+      patch.src=`kits-arvore-v600.js?v=6.0.1-${encodeURIComponent(window.DUODECIMA_CORE_STATE?.version || 'fallback')}`;
       patch.onload=resolve;patch.onerror=()=>reject(new Error('Falha ao carregar a Árvore de Habilidades'));
       document.body.appendChild(patch);
     });

@@ -1,4 +1,4 @@
-/* DUODÉCIMA · Ficha Oficial · Árvore de Habilidades (kits novos, H1–H10) · v6.0.0
+/* DUODÉCIMA · Ficha Oficial · Árvore de Habilidades (kits novos, H1–H10) · v6.0.1
    Mesmo sistema e mesmo formato da Ficha do Guia (Minhas Fichas: principia/ficha/arvore.js e dados.js), para a
    ficha passar de um lado para o outro sem perder nada:
    - state.arvore = { deus, ativas: { "1": id, …, "10": id }, passivas: [id…] }. No Legado composto (legado +
@@ -84,6 +84,9 @@
       arvore: { dominio: a.domain, h: a.slot || null, minLevel: a.minLevel || null }
     };
   }
+  // Trilha só da prole (domains[].noLegacy no Core, como Ambrosia e Néctar de Juventas): não vem por legado,
+  // nem nas trocas do Legado direto nem em nenhum lado do Legado composto.
+  const soDaProle = (k, a) => !!(k?.domains || []).find(t => t.id === a.domain)?.noLegacy;
   // composto: Legado composto. Só até o H5, sem extras, com todas as passivas (as 4 + 3 são escolhidas no Legado).
   function conjunto(godId, escolhas, composto) {
     const k = kitDe(godId);
@@ -93,10 +96,10 @@
     const actives = [];
     for (let h = 1; h <= (composto ? 5 : 10); h++) {
       const a = porId.get(escolhas.ativas?.[h]);
-      if (a && a.kind !== 'passive' && a.slot) actives.push(hab(k, godId, a, h));
+      if (a && a.kind !== 'passive' && a.slot && !(composto && soDaProle(k, a))) actives.push(hab(k, godId, a, h));
     }
     if (!composto) for (const a of k.abilities) if (a.kind !== 'passive' && !a.slot) actives.push(hab(k, godId, a, null));
-    const passivas = composto ? k.abilities.filter(a => a.kind === 'passive') : [...new Set(escolhas.passivas || [])].map(id => porId.get(id)).filter(a => a && a.kind === 'passive');
+    const passivas = composto ? k.abilities.filter(a => a.kind === 'passive' && !soDaProle(k, a)) : [...new Set(escolhas.passivas || [])].map(id => porId.get(id)).filter(a => a && a.kind === 'passive');
     return { passives: passivas.map(a => hab(k, godId, a, null)), actives };
   }
   // Kit inteiro, cada carta no próprio marco: o que o deus do Legado direto oferece para as trocas.
@@ -104,8 +107,8 @@
     const k = kitDe(godId);
     if (!k) return null;
     const ordem = new Map(k.domains.map((t, i) => [t.id, i]));
-    const ativas = k.abilities.filter(a => a.kind !== 'passive').sort((x, y) => (x.slot || 99) - (y.slot || 99) || (ordem.get(x.domain) ?? 0) - (ordem.get(y.domain) ?? 0));
-    return { actives: ativas.map(a => hab(k, godId, a, a.slot || null)), passives: k.abilities.filter(a => a.kind === 'passive').map(a => hab(k, godId, a, null)) };
+    const ativas = k.abilities.filter(a => a.kind !== 'passive' && !soDaProle(k, a)).sort((x, y) => (x.slot || 99) - (y.slot || 99) || (ordem.get(x.domain) ?? 0) - (ordem.get(y.domain) ?? 0));
+    return { actives: ativas.map(a => hab(k, godId, a, a.slot || null)), passives: k.abilities.filter(a => a.kind === 'passive' && !soDaProle(k, a)).map(a => hab(k, godId, a, null)) };
   }
 
   /* ---------------------------------------------------------------- personagem salvo */
@@ -172,8 +175,10 @@
     const m = modo(r);
     const l = [{ lado: 'principal', godId: r.godId, campo: 'arvore' }];
     if (m.comp) l.push({ lado: 'legado', godId: m.sec, campo: 'arvoreLegado' });
-    return l.map(t => ({ ...t, k: kitDe(t.godId), max: m.comp ? 5 : 10, comp: m.comp })).filter(t => t.k);
+    // No Legado composto as duas árvores vêm por legado: o kit leva a marca, e problema() barra as trilhas só da prole.
+    return l.map(t => ({ ...t, k: porLegado(kitDe(t.godId), m.comp), max: m.comp ? 5 : 10, comp: m.comp })).filter(t => t.k);
   }
+  const porLegado = (k, sim) => (k && sim ? { ...k, porLegado: true } : k);
   const escolhasDe = (src, T) => (src?.[T.campo] && src[T.campo].deus === T.godId ? src[T.campo] : vazioArv(T.godId));
   function antesDe(k, arv, h) {
     const porId = new Map(k.abilities.map(a => [a.id, a]));
@@ -202,6 +207,7 @@
     return g.items.map(item).join(g.op === 'E' ? ' e ' : ' ou ');
   }
   function problema(k, arv, a, h, nivel) {
+    if (k.porLegado && soDaProle(k, a)) return `Só a prole de ${k.name} monta ${nomeTrilha(k, a.domain)}; não vem por legado`;
     const ctx = antesDe(k, arv, a.kind === 'passive' ? null : h);
     ctx.tem.delete(a.id);
     if (a.prereq && !cumpre(a.prereq, ctx)) return 'Requer ' + textoReq(k, a.prereq);
@@ -595,7 +601,7 @@
       });
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', depoisDoApp, { once: true });
       else depoisDoApp();
-      window.DUODECIMA_KITS_ARVORE = { versao: '6.0.0', abrir, get kits() { return KITS; } };
+      window.DUODECIMA_KITS_ARVORE = { versao: '6.0.1', abrir, get kits() { return KITS; } };
       return true;
     } catch (err) {
       console.warn('[Ficha] Árvore de Habilidades indisponível; seguindo com os kits do Core.', err);
