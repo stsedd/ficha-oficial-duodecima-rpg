@@ -126,7 +126,7 @@
   }catch(err){console.warn('[Ficha] Árvore de Habilidades indisponível; seguindo com os kits do Core.',err)}
 
   const script=document.createElement('script');
-  script.src=`app-v511.js?v=5.40.0-${encodeURIComponent(window.DUODECIMA_CORE_STATE?.version || 'fallback')}`;
+  script.src=`app-v511.js?v=5.40.1-${encodeURIComponent(window.DUODECIMA_CORE_STATE?.version || 'fallback')}`;
   script.defer=false;
   script.onload=async()=>{
     try{

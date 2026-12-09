@@ -15,9 +15,13 @@
     ['for','FOR','Força'],['des','DES','Destreza'],['con','CON','Constituição'],
     ['int','INT','Inteligência'],['fe','FÉ','Fé'],['car','CAR','Carisma']
   ];
-  const GROUP_ORDER = ['Triunviro','Dii Consentis','Dii Inferi','Alati','Ventis','Numina'];
+  const GROUP_ORDER = ['Dii Regales','Dii Consentis','Dii Inferi','Alati','Ventis','Numina'];
+  // Dii Regales é o grupo de exibição (Iuppiter, Juno, Netuno, Plutão, Proserpina, Summanus). O grupo do Core
+  // continua valendo para a regra (isTriumvir): só os Triunviros não usam Legado.
+  const REGALES = new Set(['iuppiter','juno','netuno','plutao','proserpina','summanus']);
+  const groupOf = g => REGALES.has(g?.id) ? 'Dii Regales' : g?.group;
   const GROUP_LABEL = {
-    'Triunviro':'Triunviros','Dii Consentis':'Dii Consentis','Dii Inferi':'Dii Inferi',
+    'Dii Regales':'Dii Regales','Dii Consentis':'Dii Consentis','Dii Inferi':'Dii Inferi',
     'Alati':'Alati','Ventis':'Ventis','Numina':'Numina'
   };
   const INVENTORY_CATEGORIES = [
@@ -991,7 +995,7 @@ function resourceByKey(key){return divineResources().find(r=>resourceKey(r)===ke
   function attrName(k){return ATTRS.find(a=>a[0]===k)?.[2]||k}
   function bonusText(g){const xs=ATTRS.filter(a=>g.bonuses?.[a[0]]).map(a=>`+${g.bonuses[a[0]]} ${a[1]}`),sk=Object.entries(g.skillBonuses||{}).map(([n,v])=>`+${v} em ${n}`);return [...xs,...sk].join(' · ')||'—'}
   function groupedGodOptions(selectedId=state.godId,list=gods){
-    const groups={};list.forEach(g=>(groups[g.group]??=[]).push(g));
+    const groups={};list.forEach(g=>(groups[groupOf(g)]??=[]).push(g));
     const ordered=[...GROUP_ORDER,...Object.keys(groups).filter(x=>!GROUP_ORDER.includes(x))];
     return ordered.filter(group=>groups[group]?.length).map(group=>`<optgroup label="${GROUP_LABEL[group]||group}">${groups[group].map(g=>`<option value="${g.id}" ${selectedId===g.id?'selected':''}>${g.name}</option>`).join('')}</optgroup>`).join('');
   }
@@ -1015,7 +1019,7 @@ function resourceByKey(key){return divineResources().find(r=>resourceKey(r)===ke
         <label><span class="label">Tipo de linhagem</span><select id="creationLineageType"><option value="normal" ${type==='normal'?'selected':''}>Prole direta · um deus</option><option value="compound" ${type==='compound'?'selected':''}>LEGADO + LEGADO · Legado Composto</option><option value="direct" ${type==='direct'?'selected':''}>DEUS + LEGADO · Legado Direto</option></select></label>
         ${type!=='normal'?`<label><span class="label">Segunda origem divina</span><select id="creationSecondaryGod">${groupedGodOptions(state.lineage.secondaryGodId,eligible)}</select></label>`:`<div class="subcard compact"><b>${esc(normalRule.label||'Sem Legado')}</b><br><span class="muted">${esc(normalRule.description||'A ficha usa somente o kit da divindade principal.')}</span></div>`}
       </div>
-      ${type!=='normal'&&sub?`<div class="legacy-pair-preview"><div><span class="label">Origem principal</span><b>${primaryGod().name}</b><small>${GROUP_LABEL[primaryGod().group]||primaryGod().group}</small></div><span class="legacy-plus">+</span><div><span class="label">Segunda origem</span><b>${sub.name}</b><small>${GROUP_LABEL[sub.group]||sub.group}</small></div></div>`:''}
+      ${type!=='normal'&&sub?`<div class="legacy-pair-preview"><div><span class="label">Origem principal</span><b>${primaryGod().name}</b><small>${GROUP_LABEL[groupOf(primaryGod())]||groupOf(primaryGod())}</small></div><span class="legacy-plus">+</span><div><span class="label">Segunda origem</span><b>${sub.name}</b><small>${GROUP_LABEL[groupOf(sub)]||groupOf(sub)}</small></div></div>`:''}
       ${type==='direct'?`<div class="notice"><b>DEUS + LEGADO · Legado Direto:</b> ${esc(directRule.description||'É filho direto de um deus, mas também carrega uma herança divina secundária.')} Mantém o kit do deus principal e, na <b>Configuração de Legado</b>, pode substituir até 3 passivas e até 2 das cinco primeiras ativas pelas da segunda origem. HP inicial, atributos e perícia inicial seguem o deus principal.</div>`:''}
       ${type==='compound'&&sub?`<div class="notice"><b>LEGADO + LEGADO · Legado Composto:</b> ${esc(compoundRule.description||'É filho de semideuses e carrega duas heranças divinas próximas.')} A ficha usa 4 passivas de uma origem + 3 da outra e as cinco primeiras ativas dos dois kits; nenhuma habilidade 6+ entra. Para a criação, usa o menor HP inicial entre as duas origens e permite escolher um bônus de +2, um de +1 e uma perícia inicial entre ambas.</div>`:''}
     </div>`;
@@ -1048,7 +1052,7 @@ function resourceByKey(key){return divineResources().find(r=>resourceKey(r)===ke
               <div class="notice">A perícia de origem não consome as escolhas de <b>2 + INT</b>. Mortais não recebem bônus divinos de atributos nem acesso a Legado.</div>
             </div>`
           :`<label><span class="label">Divindade principal / primeira origem</span><select id="godSelect">${groupedGodOptions()}</select></label>${renderCreationLineage()}
-            <div class="subcard compact"><div class="row between"><strong>${g.name}${state.lineage?.type==='direct'?' · kit estrutural':''}</strong><span class="pill">${GROUP_LABEL[g.group]||g.group}</span></div><p class="muted">Conjuração: <b>${attrName(g.casting)}</b> · HP: <b>${g.hpBase} + CON</b> · por 10 níveis: <b>+${g.hpPerDecade} + CON</b></p><p><span class="label">Bônus divinos</span>${bonusText(g)}</p>${granted.length?`<p><span class="label">Perícia(s) divina(s)</span>${granted.join(', ')}</p>`:''}${g.skillChoice?.length?`<label><span class="label">Escolha divina (não gasta escolhas por Inteligência)</span><select id="divineSkillChoice"><option value="">Selecione…</option>${g.skillChoice.map(s=>`<option ${state.divineSkillChoice===s?'selected':''}>${s}</option>`).join('')}</select></label>`:''}${customGranted.length?`<div class="notice">Atenção: ${customGranted.join(', ')} não existe na lista-base atual de perícias. Mantive como veio da fonte.</div>`:''}${(g.notes||[]).map(n=>`<div class="notice">${n}</div>`).join('')}</div>`}
+            <div class="subcard compact"><div class="row between"><strong>${g.name}${state.lineage?.type==='direct'?' · kit estrutural':''}</strong><span class="pill">${GROUP_LABEL[groupOf(g)]||groupOf(g)}</span></div><p class="muted">Conjuração: <b>${attrName(g.casting)}</b> · HP: <b>${g.hpBase} + CON</b> · por 10 níveis: <b>+${g.hpPerDecade} + CON</b></p><p><span class="label">Bônus divinos</span>${bonusText(g)}</p>${granted.length?`<p><span class="label">Perícia(s) divina(s)</span>${granted.join(', ')}</p>`:''}${g.skillChoice?.length?`<label><span class="label">Escolha divina (não gasta escolhas por Inteligência)</span><select id="divineSkillChoice"><option value="">Selecione…</option>${g.skillChoice.map(s=>`<option ${state.divineSkillChoice===s?'selected':''}>${s}</option>`).join('')}</select></label>`:''}${customGranted.length?`<div class="notice">Atenção: ${customGranted.join(', ')} não existe na lista-base atual de perícias. Mantive como veio da fonte.</div>`:''}${(g.notes||[]).map(n=>`<div class="notice">${n}</div>`).join('')}</div>`}
         ${!isMort?`<div class="subcard rebento-successor-creation"><label class="rebento-toggle-line"><span><b>Sucessor de Rebento</b><small>9 pontos iniciais e +25 de Energia máxima permanente.</small></span><input id="rebentoSuccessorToggle" type="checkbox" ${state.roma?.successorOfRebento?'checked':''}></label></div>`:''}<div><div class="row between"><span class="label">${creationPointLimit()} pontos de atributos</span><b>${left} restante(s)</b></div><div class="progress"><i style="width:${clamp(spent/Math.max(1,creationPointLimit())*100,0,100)}%"></i></div></div>
         <div class="attrs">${ATTRS.map(a=>attrCard(...a,true)).join('')}</div><p class="dev-note">O limite normal é ${CORE_ATTR_MAX} considerando pontos da criação, progressão e talentos comuns${isMort?'.':' e bônus divinos.'} Só efeitos que digam explicitamente ultrapassar o limite podem levar o atributo acima de ${CORE_ATTR_MAX}.</p>
       </article>
@@ -1207,7 +1211,7 @@ function resourceByKey(key){return divineResources().find(r=>resourceKey(r)===ke
     let mobileProfileExpanded=false;
     try{mobileProfileExpanded=sessionStorage.getItem('duodecima_mobile_profile_expanded')==='1'}catch(_){}
     return `<aside class="character-rail card" data-theme-component="profile" data-theme-frame="profile" data-mobile-expanded="${mobileProfileExpanded?'true':'false'}">
-      <div class="rail-brandline"><span>LEG · XII · FULMINATA</span><b>${GROUP_LABEL[g.group]||g.group}</b></div>
+      <div class="rail-brandline"><span>LEG · XII · FULMINATA</span><b>${GROUP_LABEL[groupOf(g)]||groupOf(g)}</b></div>
       <div class="rail-mobile-summary" aria-label="Resumo rápido do personagem">
         <div class="rail-mobile-summary-head">
           <div class="rail-mobile-summary-copy"><small>${esc(g.name)}${!isMortal()&&state.lineage?.type!=='normal'?' · LEGADO':''}</small><strong>${esc(state.name||'Sem nome')}</strong></div>
