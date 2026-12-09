@@ -1,4 +1,4 @@
-/* DUODÉCIMA · Ficha Oficial · Árvore de Habilidades (kits novos, H1–H10) · v6.0.1
+/* DUODÉCIMA · Ficha Oficial · Árvore de Habilidades (kits novos, H1–H10) · v6.1.0
    Mesmo sistema e mesmo formato da Ficha do Guia (Minhas Fichas: principia/ficha/arvore.js e dados.js), para a
    ficha passar de um lado para o outro sem perder nada:
    - state.arvore = { deus, ativas: { "1": id, …, "10": id }, passivas: [id…] }. No Legado composto (legado +
@@ -12,13 +12,14 @@
    Como entra: o bootstrap carrega este arquivo antes do app. Ele lê data/kits.json do Core e põe getters em
    DUODECIMA_ABILITIES, que respondem conforme o personagem salvo (lido de novo a cada gravação da ficha).
    Depois do app, mostra a barra da árvore em Poderes Divinos e o painel para montar; salvar grava a ficha e
-   recarrega a página, para o app abrir já com as escolhas. */
+   recarrega a página, para o app abrir já com as escolhas. Os espaços vazios aparecem como cartas nas grades de
+   Ativas e Passivas (clicar abre o painel naquele espaço), e as cartas escolhidas ganham "Trocar". */
 (() => {
   'use strict';
 
   const KEY = window.DUODECIMA_CHARACTER_STORAGE_KEY || 'duodecima_universal_stage4_v24';
   const AVISO = 'duodecima_arvore_salva';
-  const CSS = 'kits-arvore-v600.css?v=6.0.0';
+  const CSS = 'kits-arvore-v600.css?v=6.1.0';
   let KITS = null;
   let atual = null; // resumo do personagem salvo
   const cache = new Map();
@@ -278,6 +279,7 @@
   const resumoDe = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); };
   function pintarBarras() {
     pedido = 0;
+    pintarVagas();
     const html = barraHtml(), marca = resumoDe(html);
     for (const sec of document.querySelectorAll('.abilities-wrap')) {
       const velha = sec.querySelector(':scope > [data-kta-barra]');
@@ -295,6 +297,79 @@
     }
   }
   const pedirBarras = () => { if (!pedido) pedido = requestAnimationFrame(pintarBarras); };
+
+  /* ---------------------------------------------------------------- vagas como cartas em Poderes Divinos */
+  // Cada espaço vazio da árvore vira uma carta na grade de Ativas, e as passivas livres, uma carta na de Passivas.
+  // No Legado composto as passivas saem da escolha de Legado, então só a árvore normal tem carta de passiva.
+  function vagasDe(r) {
+    const out = [];
+    for (const T of lados(r)) {
+      const arv = escolhasDe(r, T), lib = Math.min(T.max, liberadasNv(r.nivel));
+      const de = T.lado === 'legado' ? T.k.name : '';
+      const livres = T.comp ? 0 : limiteP(T.k) - (arv.passivas || []).length;
+      if (livres > 0) out.push({ tipo: 'passiva', lado: T.lado, de, livres, lim: limiteP(T.k) });
+      for (let h = 1; h <= T.max; h++) {
+        if (arv.ativas?.[h]) continue;
+        const c = casa(h) || {};
+        out.push({ tipo: 'ativa', lado: T.lado, de, h, nivel: c.level, custo: c.cost, futuro: h > lib });
+      }
+    }
+    return out;
+  }
+  function vagaHtml(v) {
+    const ativa = v.tipo === 'ativa';
+    const tit = ativa ? (v.futuro ? 'Ainda não liberado' : 'Escolher habilidade') : 'Escolher passiva';
+    const sub = ativa ? (v.futuro ? `Abre no nível ${v.nivel}` : `${v.custo} de Energia`) : `${v.livres} de ${v.lim} livres`;
+    return `<article class="ability-card ${ativa ? 'active' : 'passive'}-ability kta-vaga${v.futuro ? ' is-futuro' : ''}" data-kta-vaga>
+      <button type="button" class="kta-vaga-btn" data-kta-abrir data-lado="${v.lado}"${ativa ? ` data-h="${v.h}"` : ' data-aba="passivas"'}>
+        <span class="kta-vaga-mais" aria-hidden="true">+</span>
+        <span class="kta-vaga-txt"><small>${ativa ? `H${v.h}` : 'Passiva'}${v.de ? ` · Legado de ${esc(v.de)}` : ''}</small><b>${tit}</b><span>${esc(sub)}</span></span>
+      </button>
+    </article>`;
+  }
+  // Mesma conta do mosaico do app (layoutAbilityMasonry), para as cartas novas não sobreporem as outras.
+  function encaixar(grid) {
+    if (window.innerWidth <= 760) return;
+    const st = getComputedStyle(grid), row = parseFloat(st.gridAutoRows) || 8, gap = parseFloat(st.rowGap) || 10;
+    grid.querySelectorAll(':scope > [data-kta-vaga]').forEach(c => { c.style.gridRowEnd = `span ${Math.max(1, Math.ceil((c.getBoundingClientRect().height + gap) / (row + gap)))}`; });
+  }
+  function pintarVagas() {
+    const r = atual, ts = r && !r.mortal ? lados(r) : [];
+    const ok = ts.length && ts[0].godId === r.godId;
+    const vagas = ok ? vagasDe(r) : [];
+    for (const sec of document.querySelectorAll('.abilities-wrap')) {
+      for (const tipo of ['passiva', 'ativa']) {
+        const grid = sec.querySelector(`:scope > .ability-group[data-ability-group="${tipo === 'ativa' ? 'active' : 'passive'}"] .ability-grid`);
+        if (!grid) continue;
+        const html = vagas.filter(v => v.tipo === tipo).map(vagaHtml).join(''), marca = resumoDe(html);
+        if (grid.dataset.ktaVagas === marca) continue;
+        grid.querySelectorAll(':scope > [data-kta-vaga]').forEach(c => c.remove());
+        grid.dataset.ktaVagas = marca;
+        grid.querySelector(':scope > .notice')?.toggleAttribute('hidden', !!html);
+        if (html) { grid.insertAdjacentHTML('beforeend', html); encaixar(grid); }
+      }
+      // Cartas escolhidas: "Trocar" abre o painel no espaço delas (ou nas passivas).
+      if (!ok) continue;
+      for (const T of ts) {
+        const arv = escolhasDe(r, T);
+        for (const card of sec.querySelectorAll(`.ability-card[data-ability-source="${CSS_ESC(T.godId)}"]`)) {
+          if (card.querySelector('.kta-trocar')) continue;
+          const id = card.dataset.abilityId;
+          const h = Object.keys(arv.ativas || {}).find(x => arv.ativas[x] === id);
+          const passiva = !h && !T.comp && (arv.passivas || []).includes(id);
+          if (!h && !passiva) continue;
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'kta-trocar'; b.dataset.ktaAbrir = ''; b.dataset.lado = T.lado;
+          if (h) b.dataset.h = h; else b.dataset.aba = 'passivas';
+          b.textContent = 'Trocar';
+          b.title = h ? `Trocar a habilidade do H${h}` : 'Trocar as passivas';
+          const alvo = card.querySelector('.ability-deck-toggle');
+          if (alvo) alvo.before(b); else card.querySelector('.ability-head')?.append(b);
+        }
+      }
+    }
+  }
+  const CSS_ESC = v => (window.CSS?.escape ? window.CSS.escape(v) : String(v).replace(/"/g, '\\"'));
 
   /* ---------------------------------------------------------------- painel (dialog) */
   const P = { dlg: null, r: null, d: null, lado: 'principal', aba: 'ativas', h: null, trilha: 'todas', mudou: false, sair: false, salvando: false, erro: '' };
@@ -464,7 +539,8 @@
       if (t < caixa.top + 8 || t > caixa.bottom - 160) corpo.scrollBy({ top: t - caixa.top - 12, behavior: reduzido() ? 'auto' : 'smooth' });
     });
   }
-  async function abrir() {
+  // o (opcional, do botão clicado): { h, lado, aba } abre o painel já num espaço, no lado do legado ou nas passivas.
+  async function abrir(o) {
     const d = await lerFicha();
     const r = resumir(d);
     if (!r || !KITS) return;
@@ -472,7 +548,8 @@
     P.r = r;
     P.d = { arvore: JSON.parse(JSON.stringify(d.arvore || null)), arvoreLegado: JSON.parse(JSON.stringify(d.arvoreLegado || null)) };
     P.lado = 'principal'; P.aba = 'ativas'; P.trilha = 'todas'; P.mudou = false; P.sair = false; P.salvando = false; P.erro = '';
-    P.h = proximo(0);
+    if (o?.lado === 'legado' && lados(r).some(t => t.lado === 'legado')) P.lado = 'legado';
+    if (o?.aba === 'passivas') { P.aba = 'passivas'; P.h = null; } else P.h = o?.h ? Number(o.h) : proximo(0);
     if (!P.dlg) {
       P.dlg = document.createElement('dialog');
       P.dlg.className = 'kta-dialog';
@@ -573,9 +650,9 @@
       l.rel = 'stylesheet'; l.href = CSS; l.dataset.ktaCss = '1';
       document.head.appendChild(l);
     }
-    document.addEventListener('click', e => { if (e.target.closest('[data-kta-abrir]')) { e.preventDefault(); abrir(); } });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-kta-abrir]'); if (b) { e.preventDefault(); abrir({ ...b.dataset }); } });
     new MutationObserver(muts => {
-      if (muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && !n.closest?.('[data-kta-barra], .kta-dialog')))) pedirBarras();
+      if (muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && !n.closest?.('[data-kta-barra], .kta-dialog, [data-kta-vaga], .kta-trocar')))) pedirBarras();
     }).observe(document.body, { childList: true, subtree: true });
     pedirBarras();
     setTimeout(avisoSalvo, 400);
@@ -601,7 +678,7 @@
       });
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', depoisDoApp, { once: true });
       else depoisDoApp();
-      window.DUODECIMA_KITS_ARVORE = { versao: '6.0.1', abrir, get kits() { return KITS; } };
+      window.DUODECIMA_KITS_ARVORE = { versao: '6.1.0', abrir, get kits() { return KITS; } };
       return true;
     } catch (err) {
       console.warn('[Ficha] Árvore de Habilidades indisponível; seguindo com os kits do Core.', err);

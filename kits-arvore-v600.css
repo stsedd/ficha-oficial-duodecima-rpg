@@ -200,3 +200,17 @@ html.kta-aberto{overflow:hidden}
   .kta-dialog[open],.kta-esc,.kta-ler-corpo{animation:none}
   .kta-casa,.kta-op,.kta-btn,.kta-seta,.kta-marca{transition:none}
 }
+
+/* Espaço vazio da árvore como carta na grade de Poderes Divinos; clicar abre o painel naquele espaço. */
+.ability-card.kta-vaga{padding:0;border-style:dashed;background:transparent}
+.ability-card.kta-vaga.is-futuro{opacity:.55}
+.kta-vaga-btn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;cursor:pointer;color:inherit}
+.kta-vaga-btn:focus-visible{outline:2px solid var(--theme-accent,#e31f32);outline-offset:-2px}
+.kta-vaga-mais{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1.5px dashed currentColor;opacity:.7;font-size:22px;font-weight:300;line-height:1;transition:background-color .15s,border-color .15s}
+.kta-vaga-btn:hover .kta-vaga-mais,.kta-vaga-btn:focus-visible .kta-vaga-mais{opacity:1;border-style:solid;border-color:var(--theme-accent,#e31f32);background:var(--theme-accent,#e31f32);color:#fff}
+.kta-vaga-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.kta-vaga-txt small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+.kta-vaga-txt span{font-size:12px;opacity:.7}
+.kta-trocar{flex:none;margin-right:6px;padding:5px 9px;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 26%,transparent);background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer}
+.kta-trocar:hover,.kta-trocar:focus-visible{border-color:var(--theme-accent,#e31f32);color:var(--theme-accent,#e31f32)}
+@media (prefers-reduced-motion:reduce){.kta-vaga-mais{transition:none}}
