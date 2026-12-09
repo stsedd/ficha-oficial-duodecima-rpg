@@ -114,6 +114,17 @@
     });
   }catch(err){console.warn('[Ficha] Camada visual de Rebento indisponível.',err)}
 
+  // v6.0 · Árvore de Habilidades (kits novos do Core): troca o kit do personagem pela árvore dele antes do app.
+  try{
+    await new Promise((resolve,reject)=>{
+      const patch=document.createElement('script');
+      patch.src=`kits-arvore-v600.js?v=6.0.0-${encodeURIComponent(window.DUODECIMA_CORE_STATE?.version || 'fallback')}`;
+      patch.onload=resolve;patch.onerror=()=>reject(new Error('Falha ao carregar a Árvore de Habilidades'));
+      document.body.appendChild(patch);
+    });
+    try{await window.DUODECIMA_KITS_ARVORE_READY}catch(_){}
+  }catch(err){console.warn('[Ficha] Árvore de Habilidades indisponível; seguindo com os kits do Core.',err)}
+
   const script=document.createElement('script');
   script.src=`app-v511.js?v=5.40.0-${encodeURIComponent(window.DUODECIMA_CORE_STATE?.version || 'fallback')}`;
   script.defer=false;

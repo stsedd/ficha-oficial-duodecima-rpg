@@ -1212,26 +1212,6 @@ window.DUODECIMA_GODS = [
     "resources": []
   },
   {
-    "id": "fama",
-    "name": "Fama",
-    "group": "Numina",
-    "source": "Duodécima Core · 2026.09.11.1",
-    "casting": "car",
-    "hpBase": 20,
-    "hpPerDecade": 5,
-    "bonuses": {
-      "car": 2,
-      "int": 1
-    },
-    "skillBonuses": {},
-    "grantedSkills": [
-      "Conhecimento Histórico"
-    ],
-    "skillChoice": [],
-    "notes": [],
-    "resources": []
-  },
-  {
     "id": "arcus",
     "name": "Arcus",
     "group": "Numina",
