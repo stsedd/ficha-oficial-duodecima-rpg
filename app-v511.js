@@ -114,7 +114,7 @@
   const CORE_LEVEL_MIN=Math.max(1,Number(system.levels?.min ?? 1));
   const CORE_LEVEL_MAX=Math.max(CORE_LEVEL_MIN,Number(system.levels?.max ?? 100));
   const talentsDb = window.DUODECIMA_TALENTS || [];
-  const magicRules = window.DUODECIMA_MAGIC || {circles:[],castingAttributes:['int','fe','car'],maxSacrifices:3,sacrificeEnergyEach:25,hpProgressionPenalty:2,highCircleUses:{6:2,7:2,8:1,9:1},sacrificeCanGoBelowZero:true};
+  const magicRules = window.DUODECIMA_MAGIC || {circles:[],castingAttributes:['int','fe','car'],maxSacrifices:3,sacrificeEnergyEach:25,awakening:{energyBonus:20,energyPerFiveLevels:5,hp:{base:20,perDecade:3}},highCircleUses:{6:2,7:2,8:1,9:1},sacrificeCanGoBelowZero:true};
   const lineageRules = window.DUODECIMA_LINEAGE || system.lineage || {
     normal:{label:'Prole direta',formula:'DEUS',description:'É filho direto de uma única divindade e usa somente o kit dessa origem.'},
     compound:{label:'Legado Composto',formula:'DEUS + LEGADO',description:'É filho direto de um deus, mas também carrega uma herança divina secundária.'},
@@ -456,9 +456,11 @@
   function fortunaBlessingIsCurrent(){return state.fortunaBlessing===true&&state.fortunaBlessingMonth===currentMonthKey()}
   function rawHpMax(){
     const g=god(),con=structuralAttr('con'),dec=Math.floor(state.level/10);
-    const fragility=!isMortal()&&state.magic?.enabled?(Number(magicRules.hpProgressionPenalty)||2):0;
-    const perDec=Math.max(0,g.hpPerDecade-fragility),fortunaBonus=fortunaBlessingIsCurrent()?10:0;
-    return g.hpBase+con+dec*(perDec+con)+(talentCount('duravel')*con*(1+dec))+fortunaBonus;
+    // Mágico (Core magia.json, 09/12/2026): HP inicial 20 e +3 a cada 10 níveis, no lugar da progressão da prole;
+    // a CON continua somando ao inicial e a cada aumento.
+    const hpMago=!isMortal()&&state.magic?.enabled?(magicRules.awakening?.hp||{base:20,perDecade:3}):null;
+    const hpBase=hpMago?Number(hpMago.base??20):g.hpBase,perDec=hpMago?Number(hpMago.perDecade??3):g.hpPerDecade,fortunaBonus=fortunaBlessingIsCurrent()?10:0;
+    return hpBase+con+dec*(perDec+con)+(talentCount('duravel')*con*(1+dec))+fortunaBonus;
   }
   function magicSacrificeTotal(){return ['for','des','con'].reduce((t,k)=>t+magicSacrifice(k),0)}
   function rawEnergyMax(){
@@ -469,7 +471,16 @@
       return decadeEnergy+sacrificeEnergy;
     }
     const e=system.energy||{},base=Number(e.base??100)+(state.roma?.successorOfRebento?Number(system.rebentos?.successor?.energyBaseBonus??25):0),every=Math.max(1,Number(e.everyLevels??5)),inc=Number(e.increment??25);
-    return base+Math.floor(state.level/every)*inc+(state.magic?.enabled?magicSacrificeTotal()*(Number(magicRules.sacrificeEnergyEach)||25):0);
+    return base+Math.floor(state.level/every)*inc+(state.magic?.enabled?magicSacrificeTotal()*(Number(magicRules.sacrificeEnergyEach)||25)+magicEnergyBonus():0);
+  }
+  // Despertar mágico (09/12/2026): +20 de Energia máxima e +5 a cada 5 níveis; afinidade arcana (Jano, Libitina,
+  // Trívia e Somnium) soma +20 e +7 a cada 5 níveis. Conta pelo nível atual, então despertar tarde já vem completo.
+  function magicEnergyBonus(){
+    const aw=magicRules.awakening||{},af=magicRules.arcaneAffinity||{},passos=Math.floor(state.level/5);
+    const afinidade=(af.deities||magicRules.divineAbilityProgression?.magicalAffinityDeities||[]).map(x=>String(x).toLowerCase());
+    let bonus=Number(aw.energyBonus??20)+passos*Number(aw.energyPerFiveLevels??5);
+    if(afinidade.includes(String(state.godId||'').toLowerCase()))bonus+=Number(af.energyBonus??20)+passos*Number(af.energyPerFiveLevels??7);
+    return bonus;
   }
   function hpMax(){return state.exhaustion>=5?Math.max(1,Math.floor(rawHpMax()/2)):rawHpMax()}
   function energyMax(){const raw=rawEnergyMax();return state.exhaustion>=5&&raw>0?Math.max(1,Math.floor(raw/2)):raw}
@@ -1418,7 +1429,7 @@ function resourceByKey(key){return divineResources().find(r=>resourceKey(r)===ke
   }
   function renderMagicTab(){
     const m=state.magic||defaultMagic(),maxByLevel=maxMagicCircleByLevel(),sacTotal=magicSacrificeTotal(),conc=(m.spells||[]).find(sp=>sp.id===m.concentrationSpellId),damage=Number(m.concentrationDamage)||0,concDt=Math.max(10,damage/2);
-    if(!m.enabled)return `<section class="tab-pane ${state.activeTab==='magic'?'':'hidden'}" data-pane="magic" data-theme-zone="magic"><article class="card magic-off"><p class="eyebrow">MAGIA</p><h2>Personagem não despertado para Magia</h2><p class="muted">Ative somente quando o personagem realmente possuir acesso ao sistema de Magia. Isso habilita círculos, feitiços, concentração, rituais e sacrifícios físicos.</p><div class="notice">${isMortal()?'<b>Mortal da Névoa:</b> ao despertar, mantém a progressão de HP em +3 + CON a cada 10 níveis e passa a ganhar <b>+15 EN a cada 10 níveis</b>. Além disso, pode sacrificar até 3 pontos entre FOR, DES e CON; cada ponto sacrificado concede +25 EN máxima.':'Ao despertar, a progressão de HP perde 2 pontos por avanço de 10 níveis, inclusive retroativamente. É possível sacrificar até 3 pontos entre FOR, DES e CON; cada ponto reduz o atributo em 1 e pode levá-lo abaixo de 0. Bônus divinos não são pontos sacrificáveis. Cada ponto sacrificado concede +25 de Energia máxima.'}</div><button id="enableMagic" class="primary">Ativar Magia neste personagem</button>${hasTalent('iniciado-magia')?'<div class="notice">Iniciado em Magia está na ficha: o talento concede 2 truques simples mesmo sem despertar todo o sistema mágico.</div>':''}</article></section>`;
+    if(!m.enabled)return `<section class="tab-pane ${state.activeTab==='magic'?'':'hidden'}" data-pane="magic" data-theme-zone="magic"><article class="card magic-off"><p class="eyebrow">MAGIA</p><h2>Personagem não despertado para Magia</h2><p class="muted">Ative somente quando o personagem realmente possuir acesso ao sistema de Magia. Isso habilita círculos, feitiços, concentração, rituais e sacrifícios físicos.</p><div class="notice">${isMortal()?'<b>Mortal da Névoa:</b> ao despertar, mantém a progressão de HP em +3 + CON a cada 10 níveis e passa a ganhar <b>+15 EN a cada 10 níveis</b>. Além disso, pode sacrificar até 3 pontos entre FOR, DES e CON; cada ponto sacrificado concede +25 EN máxima.':'Ao despertar, a Energia máxima ganha +20 e +5 a cada 5 níveis (Jano, Libitina, Trívia e Somnium ganham ainda +20 e +7 a cada 5 níveis), e o HP passa a ser o de mago: 20 inicial e +3 a cada 10 níveis, mais a CON, contado desde o nível 1. É possível sacrificar até 3 pontos entre FOR, DES e CON; cada ponto reduz o atributo em 1 e pode levá-lo abaixo de 0. Bônus divinos não são pontos sacrificáveis. Cada ponto sacrificado concede +25 de Energia máxima.'}</div><button id="enableMagic" class="primary">Ativar Magia neste personagem</button>${hasTalent('iniciado-magia')?'<div class="notice">Iniciado em Magia está na ficha: o talento concede 2 truques simples mesmo sem despertar todo o sistema mágico.</div>':''}</article></section>`;
     return `<section class="tab-pane ${state.activeTab==='magic'?'':'hidden'}" data-pane="magic" data-theme-zone="magic"><div class="grid two"><article class="card"><div class="row between"><div><p class="eyebrow">DESPERTAR MÁGICO</p><h2>Estrutura de conjuração</h2></div><button id="disableMagic" class="danger">Desativar Magia</button></div><div class="grid two"><label><span class="label">Atributo de conjuração mágica</span><select id="magicCastingAttr">${['int','fe','car'].map(k=>`<option value="${k}" ${m.castingAttr===k?'selected':''}>${attrName(k)}</option>`).join('')}</select></label><label><span class="label">Círculo concedido</span><select id="magicCircle">${(magicRules.circles||[]).map(c=>`<option value="${c.circle}" ${m.circle===c.circle?'selected':''} ${c.circle>maxByLevel?'disabled':''}>${c.circle}º círculo · mínimo Nv ${c.minLevel}</option>`).join('')}</select></label></div><div class="row magic-summary"><span class="pill">Ataque mágico ${signed(magicCastBonus())}</span><span class="pill">DT ${magicCastDT()}</span><span class="pill">Círculo ${m.circle}/9</span><span class="pill">Energia máx. ${energyMax()}</span></div><div class="notice">Nível apenas define o mínimo possível; a progressão de círculo depende da concessão narrativa. Magias conhecidas não têm limite fixo.</div></article><article class="card"><p class="eyebrow">SACRIFÍCIO NO DESPERTAR</p><div class="row between"><h2>Pontos físicos</h2><span class="pill ${sacTotal>=magicRules.maxSacrifices?'warn':''}">${sacTotal}/${magicRules.maxSacrifices}</span></div><p class="muted compact">Cada ponto sacrificado reduz em 1 o atributo físico e concede +${magicRules.sacrificeEnergyEach} Energia máxima. <b>FOR, DES e CON podem ficar negativos.</b> ${isMortal()?'Mortais não possuem bônus divinos para sacrificar.':'Bônus divinos continuam sendo bônus e não são pontos sacrificáveis.'}</p>${['for','des','con'].map(k=>`<div class="subcard magic-sac-row"><div><b>${attrName(k)}</b><small class="muted">antes do sacrifício ${ordinaryAttrCapped(k)+attributeExtraBonus(k)} · sacrifício −${magicSacrifice(k)} · final ${structuralAttr(k)}</small></div><div class="row"><button data-magic-sac="${k}:-1" ${magicSacrifice(k)<=0?'disabled':''}>−</button><strong>${magicSacrifice(k)}</strong><button data-magic-sac="${k}:1" ${sacTotal>=magicRules.maxSacrifices||magicSacrificeAvailable(k)<=0?'disabled':''}>+</button></div></div>`).join('')}<div class="subcard compact">${isMortal()?`<b>Estrutura mortal:</b> o HP continua progredindo em +3 + CON por 10 níveis. Magia concede +15 EN por 10 níveis, além dos sacrifícios. HP atual máximo: <b>${hpMax()}</b>.`:`<b>Fragilidade mágica:</b> a progressão de HP por 10 níveis é reduzida em 2. HP atual máximo: <b>${hpMax()}</b>.`}</div></article></div><div class="grid two mechanics-section"><article class="card"><p class="eyebrow">CONCENTRAÇÃO</p><h2>${conc?esc(conc.name):'Nenhuma magia mantida'}</h2>${conc?'<button id="endConcentration">Encerrar concentração</button>':'<p class="muted">Conjurar outra magia de concentração substitui a atual.</p>'}<label><span class="label">Dano recebido para conferir teste</span><input id="concentrationDamage" type="number" min="0" step="1" value="${damage}"></label><div class="subcard">Resistência de CON: <b>DT ${concDt}</b><br><span class="muted compact">Use o maior valor entre 10 e metade do dano recebido. A rolagem continua podendo ser feita no Discord.</span></div></article><article class="card"><p class="eyebrow">REGRAS RÁPIDAS</p><h2>Uso em mesa</h2><div class="stack compact"><div class="subcard">1 magia de círculo por turno; normalmente usa 1 ação.</div><div class="subcard">Ritual: 10 minutos e metade do custo, arredondado para cima até múltiplo de 5.</div><div class="subcard">Componentes: Verbal (V), Somático (S) e Material (M); um foco pode substituir componentes quando a regra permitir.</div><div class="subcard">6º e 7º círculos: 2 usos cada por descanso longo. 8º e 9º: 1 uso cada.</div>${isMortal()?'<div class="subcard">Mortais da Névoa não possuem habilidades divinas; Magia funciona como seu sistema sobrenatural separado.</div>':'<div class="subcard">Personagens mágicos normalmente ficam limitados à segunda estaca (29). Jano, Libitina, Trívia e Somnium mantêm suas passivas e as quatro primeiras habilidades até a estaca 30.</div>'}</div></article></div><section class="mechanics-section"><div class="section-title"><div><p class="eyebrow">GRIMÓRIO / MAGIAS CONHECIDAS</p><h2>Feitiços & truques</h2></div><button id="addSpell" class="primary">Adicionar magia</button></div><p class="muted">No despertar, a referência inicial é 2 truques + 3 magias. Depois disso, novas magias entram conforme forem adquiridas narrativamente.</p><div class="spell-list">${(m.spells||[]).length?(m.spells||[]).map(renderMagicSpell).join(''):'<div class="notice">Nenhuma magia cadastrada.</div>'}</div></section><article class="card mechanics-section"><label><span class="label">Notas de Magia</span><textarea id="magicNotes" rows="6" placeholder="Foco, grimório, professor, peculiaridades, permissões da staff...">${esc(m.notes||'')}</textarea></label></article></section>`;
   }
   function castMagicSpell(id,ritual){
@@ -1428,7 +1439,7 @@ function resourceByKey(key){return divineResources().find(r=>resourceKey(r)===ke
     setEnergy(state.currentEnergy-cost);if(remaining!==null)state.magic.highCircleUsed[circle]=(Number(state.magic.highCircleUsed[circle])||0)+1;if(sp.concentration)state.magic.concentrationSpellId=sp.id;save();renderSheet();notify(`${ritual?'Ritual':'Magia'} registrado${cost?`: −${cost} EN`:''}.`)
   }
   function bindMagic(){
-    const enable=byId('enableMagic');if(enable)enable.onclick=()=>{const wasWithoutEnergy=energyMax()<=0;state.magic.enabled=true;state.magic.castingAttr=state.magic.castingAttr||'fe';ensureMagicStarters();if(isMortal()&&wasWithoutEnergy)state.currentEnergy=rawEnergyMax();syncCurrentCaps();save();renderSheet();notify('Sistema de Magia ativado.')};
+    const enable=byId('enableMagic');if(enable)enable.onclick=()=>{const wasWithoutEnergy=energyMax()<=0,maxAntes=rawEnergyMax();state.magic.enabled=true;state.magic.castingAttr=state.magic.castingAttr||'fe';ensureMagicStarters();const ganho=rawEnergyMax()-maxAntes;if(isMortal()&&wasWithoutEnergy)state.currentEnergy=rawEnergyMax();else if(ganho>0&&state.currentEnergy!=null&&!state.magic.awakeningEnergyGiven)state.currentEnergy=Number(state.currentEnergy)+ganho;/* o primeiro despertar também enche a Energia atual com o que ganhou; desativar e reativar não repete */state.magic.awakeningEnergyGiven=true;syncCurrentCaps();save();renderSheet();notify(ganho>0?`Sistema de Magia ativado: +${ganho} de Energia máxima.`:'Sistema de Magia ativado.')};
     const disable=byId('disableMagic');if(disable)disable.onclick=()=>{if(!confirm('Desativar Magia? As magias cadastradas serão preservadas, mas os modificadores mágicos deixam de valer.'))return;state.magic.enabled=false;state.magic.concentrationSpellId='';syncCurrentCaps();save();renderSheet()};
     const ca=byId('magicCastingAttr');if(ca)ca.onchange=e=>{state.magic.castingAttr=e.target.value;save();renderSheet()};
     const ci=byId('magicCircle');if(ci)ci.onchange=e=>{state.magic.circle=clamp(Number(e.target.value)||1,1,maxMagicCircleByLevel());save();renderSheet()};
@@ -1734,17 +1745,11 @@ function resourceByKey(key){return divineResources().find(r=>resourceKey(r)===ke
 
   function magicAbilityStakeMax(a){
     if(!state.magic?.enabled)return 30;
-    const source=String(a?.sourceGodId||state.godId||'').toLowerCase();
-    const affinity=magicRules?.divineAbilityProgression?.magicalAffinityDeities||['jano','libitina','trivia','somnia'];
-    const aliases=magicRules?.divineAbilityProgression?.additionalAcceptedAliases||['janus','somnium'];
-    const exempt=new Set([...affinity,...aliases].map(x=>String(x).toLowerCase()));
-    if(!exempt.has(source))return 29;
-    if(a?.type==='passive')return 30;
-    const set=abilitiesDb[source]||abilitiesDb[state.godId];
-    const actives=(set?.actives||[]).filter(x=>!x.isExtra&&x.coreCategory!=='extra');
-    const index=actives.findIndex(x=>x.id===a?.id);
-    if(a?.type==='active'&&((index>=0&&index<4)||(Number(a?.slot)>=1&&Number(a?.slot)<=4)))return 30;
-    return 29;
+    // Mágico (09/12/2026): habilidades com estacas vão só até a segunda (29). Passivas não têm esse limite, e a
+    // afinidade arcana não isenta ninguém.
+    const dap=magicRules?.divineAbilityProgression||{};
+    if(a?.type==='passive'&&dap.exemptPassiveAbilities!==false)return 30;
+    return Number(dap.magicalCharacterDefaultMaximumStake)||29;
   }
 
   function renderAbilities(set){
