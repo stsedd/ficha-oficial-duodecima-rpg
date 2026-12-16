@@ -2,7 +2,7 @@
   "manifest": {
     "core": "Duodécima Core",
     "schemaVersion": 2,
-    "contentVersion": "2026.12.14.3",
+    "contentVersion": "2026.12.15.1",
     "updatedAt": "2026-12-14",
     "status": "canonical-phase-2",
     "counts": {
@@ -66473,9 +66473,9 @@
             "mode": "tres",
             "summary": "O carro que cruza o céu todos os dias desce por um instante ao campo. Você e um aliado passam por cima da luta, deixando um rastro de luz que queima quem não saiu da frente.",
             "stakes": [
-              "1 ação. Você e um aliado voam até 18 m em linha num carro de luz; criaturas na linha fazem Resistência de Destreza ou sofrem 2d8 de dano radiante e ficam Ofuscadas.",
+              "1 ação. Você e um aliado adjacente voam até 18 m em linha num carro de luz; criaturas na linha fazem Resistência de Destreza ou sofrem 2d8 de dano radiante e ficam Ofuscadas.",
               "3d8.",
-              "Dois aliados."
+              "Dois aliados adjacentes."
             ],
             "prereq": {
               "op": "OU",
@@ -73497,7 +73497,7 @@
             "origin": "revisada",
             "mode": "fixo",
             "summary": "Você desperta o mundano e o transforma em coadjuvante de sonho. Candelabros se curvam, cadeiras trotam, tapeçarias agarram, livros batem asas, bengalas viram espadas ofendidas. Objetos animados por Fântaso obedecem comandos simples e sempre parecem ter personalidade demais para aquilo que ganham por cena.",
-            "effect": "1 ação. Anima um objeto pequeno ou médio a até 15 m por 2 rodadas: ele age no seu turno e ataca (1d6 + Carisma de dano psíquico ou de Sanidade), bloqueia uma passagem ou dá meia cobertura a um aliado.",
+            "effect": "1 ação. Anima um objeto pequeno ou médio a até 15 m por 2 rodadas: ele age no seu turno e ataca (1d6 + Carisma de dano psíquico ou de Sanidade) ou cura 1d6 + Carisma de Sanidade de um aliado, bloqueia uma passagem ou dá meia cobertura a um aliado.",
             "polished": false
           },
           {
@@ -100891,5 +100891,5 @@
       }
     ]
   },
-  "generatedAt": "2026-12-14T22:40:26.409Z"
+  "generatedAt": "2026-12-16T01:12:16.704Z"
 }
